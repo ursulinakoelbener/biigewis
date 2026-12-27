@@ -60,17 +60,38 @@
       gap: 0.6rem;
       margin-top: 0.35rem;
     }
-    .sort-label { font-size: 0.85rem; font-weight: 600; }
-    .sort-toggle {
+    .sort-label,
+    .filter-label {
+      flex: 0 0 6rem;
+      box-sizing: border-box;
+      padding: 0.25rem 0.35rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      line-height: 1.2;
+    }
+    .filter-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      margin-top: 0.35rem;
+    }
+    .filter-label { align-self: center; }
+    .sort-toggle,
+    .legend-filter {
+      min-height: 34px;
+      box-sizing: border-box;
       padding: 0.35rem 0.6rem;
       border: 1px solid #aaa;
       border-radius: 4px;
       background: #fff;
       color: #222;
       font: inherit;
+      line-height: 1.2;
       cursor: pointer;
     }
-    .sort-toggle[aria-pressed="true"] { background: #e8e8e8; box-shadow: inset 0 0 0 1px #999; }
+    .sort-toggle[aria-pressed="true"],
+    .legend-filter[aria-pressed="true"] { background: #e8e8e8; }
     .sort-toggle:focus-visible { outline: 2px solid var(--slider-accent); outline-offset: 2px; }
     .period-slider { position: relative; height: 34px; margin: 0.35rem 9px 0; touch-action: none; user-select: none; }
     .period-track, .period-selection {
@@ -104,13 +125,13 @@
     .role-bar { cursor: help; }
     .role-bar:focus { outline: 2px solid #767676; outline-offset: 2px; stroke: none; }
     .legend {
-      display: flex;
-      width: 100%;
+      display: grid;
+      flex: 1 1 auto;
+      width: auto;
       box-sizing: border-box;
-      flex-wrap: wrap;
-      gap: 0.45rem 1.25rem;
-      justify-content: flex-start;
-      margin: 1rem 0 0;
+      grid-template-columns: repeat(6, max-content);
+      gap: 0 0.35rem;
+      margin: 0;
       padding: 0;
       list-style: none;
       font-size: 0.9rem;
@@ -120,16 +141,8 @@
       display: flex;
       align-items: center;
       gap: 0.45rem;
-      padding: 0.25rem 0.35rem;
-      border: 0;
-      border-radius: 4px;
-      background: transparent;
-      color: inherit;
-      font: inherit;
       text-align: left;
-      cursor: pointer;
     }
-    .legend-filter[aria-pressed="true"] { background: #eee; box-shadow: inset 0 0 0 1px #999; }
     .legend-filter:focus-visible { outline: 2px solid #767676; outline-offset: 2px; }
     .legend-swatch { width: 14px; height: 14px; flex: 0 0 14px; border: 1px solid rgba(0, 0, 0, 0.12); }
     .legend-current-name { color: #222; font-weight: 700; }
@@ -165,7 +178,15 @@
     .tooltip strong { display: block; margin-bottom: 0.2rem; }
 
     @media (max-width: 900px) {
+      .legend { grid-template-columns: repeat(3, max-content); }
       .text-col { margin-top: 0; border-top: 3px solid #d8d8d8; border-left: 0; }
+    }
+    @media (max-width: 560px) {
+      .sort-label,
+      .filter-label { flex-basis: 100%; }
+      .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+      .legend-filter { width: 100%; }
+      .legend-filter span:last-child { min-width: 0; }
     }
   </style>
 </head>
@@ -195,6 +216,19 @@
         <button id="year-sort-toggle" class="sort-toggle" type="button" aria-pressed="true">nach Wahljahr absteigend</button>
         <button id="duration-sort-toggle" class="sort-toggle" type="button" aria-pressed="false">nach Amtsdauer</button>
       </div>
+      <div class="filter-controls">
+        <span class="filter-label">Filter</span>
+        <ul class="legend" aria-label="Filter nach Funktion">
+          <li><button class="legend-filter" type="button" data-role="Landammann" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-landammann)"></span><span>Landammann</span></button></li>
+          <li><button class="legend-filter" type="button" data-role="Statthalter" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-statthalter)"></span><span>Statthalter</span></button></li>
+          <li><button class="legend-filter" type="button" data-role="Säckelmeister" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-saeckelmeister)"></span><span>Säckelmeister</span></button></li>
+          <li><button class="legend-filter" type="button" data-role="Landeshauptmann" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-landeshauptmann)"></span><span>Landeshauptmann</span></button></li>
+          <li><button class="legend-filter" type="button" data-role="Bauherr" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-bauherr)"></span><span>Bauherr</span></button></li>
+          <li><button class="legend-filter" type="button" data-role="Landesfähnrich" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-landesfaehnrich)"></span><span>Landesfähnrich</span></button></li>
+          <li><button class="legend-filter" type="button" data-role="Armleutsäckelmeister" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-armleutsaeckelmeister)"></span><span>Armleutsäckelmeister</span></button></li>
+          <li><button class="legend-filter" type="button" data-role="Zeugherr" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-zeugherr)"></span><span>Zeugherr</span></button></li>
+        </ul>
+      </div>
     </div>
 
     <div class="content-grid">
@@ -207,19 +241,8 @@
           </svg>
         </div>
 
-        <ul class="legend" aria-label="Legende der Ämter">
-          <li><button class="legend-filter" type="button" data-role="Landammann" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-landammann)"></span><span>Landammann</span></button></li>
-          <li><button class="legend-filter" type="button" data-role="Statthalter" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-statthalter)"></span><span>Statthalter</span></button></li>
-          <li><button class="legend-filter" type="button" data-role="Säckelmeister" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-saeckelmeister)"></span><span>Säckelmeister</span></button></li>
-          <li><button class="legend-filter" type="button" data-role="Landeshauptmann" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-landeshauptmann)"></span><span>Landeshauptmann</span></button></li>
-          <li><button class="legend-filter" type="button" data-role="Bauherr" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-bauherr)"></span><span>Bauherr</span></button></li>
-          <li><button class="legend-filter" type="button" data-role="Landesfähnrich" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-landesfaehnrich)"></span><span>Landesfähnrich</span></button></li>
-          <li><button class="legend-filter" type="button" data-role="Armleutsäckelmeister" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-armleutsaeckelmeister)"></span><span>Armleutsäckelmeister</span></button></li>
-          <li><button class="legend-filter" type="button" data-role="Zeugherr" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-zeugherr)"></span><span>Zeugherr</span></button></li>
-        </ul>
-
         <aside class="text-col">
-          <p><i>Zur Visualisierung:</i> Jede Person steht einmal in der Liste. Hatte sie mehrere Ämter inne, erscheinen die jeweiligen Amtszeiten als eigene Balken in derselben Zeile. Mit der Maus oder per Tastatur-Fokus auf einem Balken werden Funktion, Zeitraum, Amtsdauer und gegebenenfalls ein Hinweis auf den Tod im Amt angezeigt. Klicke ein Amt in der Legende an, um die Grafik danach zu filtern; ein erneuter Klick zeigt wieder alle Ämter.</p>
+          <p><i>Zur Visualisierung:</i> Jede Person steht einmal in der Liste. Hatte sie mehrere Ämter inne, erscheinen die jeweiligen Amtszeiten als eigene Balken in derselben Zeile. Mit der Maus oder per Tastatur-Fokus auf einem Balken werden Funktion, Zeitraum, Amtsdauer und gegebenenfalls ein Hinweis auf den Tod im Amt angezeigt. Wähle eine oder mehrere Funktionen im Filter aus; ein erneuter Klick hebt die jeweilige Auswahl auf. Ohne Auswahl werden alle Ämter angezeigt.</p>
           <p><i>Sortierung:</i> Standardmäßig stehen die aktuell amtierenden Mitglieder zuerst; die Personen werden nach ihrem ersten Wahljahr sortiert, neueste zuerst. Die Reihenfolge kann umgekehrt oder nach der gesamten Amtsdauer sortiert werden; dabei stehen die längsten Amtsdauern zuerst.</p>
           <p><i>Aktuelle Mitglieder:</i> Leere Demissionsfelder bedeuten, dass die Person weiterhin im Amt ist. Für die Balkenberechnung wird intern das aktuelle Jahr eingesetzt; die fett gesetzten Namen kennzeichnen diese Mitglieder.</p>
         </aside>
@@ -290,7 +313,7 @@
     const legendButtons = Array.from(document.querySelectorAll(".legend-filter"));
     let selectedStartYear = 2000;
     let selectedEndYear = CURRENT_YEAR;
-    let selectedRole = null;
+    let selectedRoles = new Set();
     let ascendingYear = false;
     let sortByDuration = false;
 
@@ -421,10 +444,10 @@
       return people;
     }
 
-    function peopleInPeriod(people, startYear, endYear, role) {
+    function peopleInPeriod(people, startYear, endYear, roles) {
       return people.flatMap(person => {
         const segments = person.segments.filter(segment =>
-          (!role || segment.role === role) &&
+          (!roles.size || roles.has(segment.role)) &&
           segment.startYear <= endYear &&
           (segment.current
             ? segmentEndYear(segment) >= startYear
@@ -449,7 +472,7 @@
       });
     }
 
-    function draw(people, startYear, endYear, role) {
+    function draw(people, startYear, endYear, roles) {
       const sortedPeople = people.slice().sort((a, b) =>
         sortByDuration
           ? d3.descending(a.totalDuration, b.totalDuration) ||
@@ -460,7 +483,7 @@
               : d3.descending(a.firstElection, b.firstElection)) ||
             d3.ascending(a.sourceIndex, b.sourceIndex)
       );
-      const visiblePeople = peopleInPeriod(sortedPeople, startYear, endYear, role);
+      const visiblePeople = peopleInPeriod(sortedPeople, startYear, endYear, roles);
       const width = Math.max(1, chartScroller.clientWidth);
       const margin = {
         top: 38,
@@ -584,7 +607,7 @@
         periodEndThumb.setAttribute("aria-valuetext", selectedEndYear === CURRENT_YEAR ? `${selectedEndYear}, heute` : String(selectedEndYear));
         periodStartThumb.setAttribute("aria-orientation", "horizontal");
         periodEndThumb.setAttribute("aria-orientation", "horizontal");
-        draw(people, selectedStartYear, selectedEndYear, selectedRole);
+        draw(people, selectedStartYear, selectedEndYear, selectedRoles);
       }
 
       function setThumbYear(thumb, year) {
@@ -637,10 +660,11 @@
       legendButtons.forEach(button => {
         button.addEventListener("click", () => {
           const role = button.dataset.role;
-          selectedRole = selectedRole === role ? null : role;
-          legendButtons.forEach(item => {
-            item.setAttribute("aria-pressed", String(item.dataset.role === selectedRole));
-          });
+          if (selectedRoles.has(role)) selectedRoles.delete(role);
+          else selectedRoles.add(role);
+          legendButtons.forEach(item =>
+            item.setAttribute("aria-pressed", String(selectedRoles.has(item.dataset.role)))
+          );
           updatePeriod();
         });
       });
