@@ -187,7 +187,7 @@
 
         <aside class="text-col">
           <p><i>Zur Visualisierung:</i> Jede Person steht einmal in der Liste. Hatte sie mehrere Ämter inne, erscheinen die jeweiligen Amtszeiten als eigene Balken in derselben Zeile. Mit der Maus oder per Tastatur-Fokus auf einem Balken werden Name, Amt, Wahljahr, Demissionsjahr und Amtsdauer angezeigt. Klicke ein Amt in der Legende an, um die Grafik danach zu filtern; ein erneuter Klick zeigt wieder alle Ämter.</p>
-          <p><i>Sortierung:</i> Die sieben aktuell amtierenden Mitglieder stehen zuerst. Die übrigen Personen folgen nach ihrem letzten Demissionsjahr, neueste zuerst.</p>
+          <p><i>Sortierung:</i> Die sieben aktuell amtierenden Mitglieder stehen zuerst. Innerhalb der Gruppen werden die Personen nach ihrem ersten Wahljahr sortiert, neueste zuerst.</p>
           <p><i>Aktuelle Mitglieder:</i> Leere Demissionsfelder bedeuten, dass die Person weiterhin im Amt ist. Für die Balkenberechnung wird intern das aktuelle Jahr eingesetzt; die fett gesetzten Namen kennzeichnen diese Mitglieder.</p>
         </aside>
 
@@ -280,6 +280,7 @@
 
     function groupPeople(rows) {
       const peopleByIdentity = new Map();
+      const firstElectionByIdentity = new Map();
       rows.forEach((row, index) => {
         const lastName = row.Name.trim();
         const firstName = row.Vorname.trim();
@@ -296,7 +297,17 @@
         if (!ROLE_COLORS.has(role)) {
           throw new Error(`Unbekanntes Amt «${role}» in CSV-Zeile ${index + 2}.`);
         }
-        if (startYear < FIRST_YEAR) return;
+        const personKey = `${firstName}\u0000${lastName}\u0000${hslUrl}`;
+        const knownFirstElection = firstElectionByIdentity.get(personKey);
+        const firstElection = knownFirstElection === undefined
+          ? startYear
+          : Math.min(knownFirstElection, startYear);
+        firstElectionByIdentity.set(personKey, firstElection);
+        if (startYear < FIRST_YEAR) {
+          const person = peopleByIdentity.get(personKey);
+          if (person) person.firstElection = firstElection;
+          return;
+        }
 
         const duration = Number.isFinite(sourceDuration) && sourceDuration > 0
           ? sourceDuration
@@ -311,15 +322,13 @@
           current: !row.Demission.trim(),
           sourceIndex: index
         };
-        const personKey = `${firstName}\u0000${lastName}\u0000${hslUrl}`;
         if (!peopleByIdentity.has(personKey)) {
           peopleByIdentity.set(personKey, {
             firstName,
             lastName,
             hslUrl,
             segments: [],
-            latestElection: startYear,
-            latestDemission: Number.NEGATIVE_INFINITY,
+            firstElection,
             isCurrent: false,
             sourceIndex: index
           });
@@ -329,9 +338,8 @@
           item.role === role && item.startYear === startYear && item.endYear === endYear
         );
         if (!duplicate) person.segments.push(segment);
-        person.latestElection = Math.max(person.latestElection, startYear);
+        person.firstElection = firstElection;
         person.isCurrent = person.isCurrent || segment.current;
-        if (!segment.current) person.latestDemission = Math.max(person.latestDemission, segment.endYear);
         person.sourceIndex = Math.min(person.sourceIndex, index);
       });
 
@@ -355,9 +363,7 @@
 
       return people.sort((a, b) =>
         d3.descending(a.isCurrent, b.isCurrent) ||
-        (a.isCurrent
-          ? d3.descending(a.latestElection, b.latestElection)
-          : d3.descending(a.latestDemission, b.latestDemission)) ||
+        d3.descending(a.firstElection, b.firstElection) ||
         d3.ascending(a.sourceIndex, b.sourceIndex)
       );
     }
