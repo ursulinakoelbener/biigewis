@@ -21,7 +21,7 @@
       --slider-accent: #767676;
     }
 
-    body { font-family: sans-serif; }
+    body { font-family: "Palatino Linotype", Palatino, serif; }
     main { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
     .title-block { margin-bottom: 0.75rem; }
     .intro-text {
@@ -43,7 +43,7 @@
       padding: 0.8rem 1rem;
       border: 1px solid #ddd;
       background: #f8f8f8;
-      font-size: 0.9rem;
+      font-size: 1.1rem;
     }
     .period-controls-header {
       display: flex;
@@ -65,13 +65,13 @@
       flex: 0 0 6rem;
       box-sizing: border-box;
       padding: 0.25rem 0.35rem;
-      font-size: 0.9rem;
+      font-size: 1.1rem;
       font-weight: 600;
       line-height: 1.2;
     }
     .filter-controls {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: 6rem minmax(0, 1fr);
       align-items: center;
       gap: 0.6rem;
       margin-top: 0.35rem;
@@ -87,6 +87,7 @@
       background: #fff;
       color: #222;
       font: inherit;
+      font-size: 1.08rem;
       line-height: 1.2;
       cursor: pointer;
     }
@@ -115,28 +116,37 @@
     }
     .period-thumb:focus-visible { outline: 3px solid var(--slider-accent); outline-offset: 3px; }
     .chart-scroll { max-width: 100%; overflow-x: hidden; }
-    #chart { display: block; max-width: none; background: transparent; }
-    .axis text { fill: #444; font-family: sans-serif; font-size: 12px; }
+    #chart { display: block; max-width: none; background: transparent; font-family: "Palatino Linotype", Palatino, serif; font-size: 11px; }
+    .axis text { fill: #444; font-family: "Palatino Linotype", Palatino, serif; font-size: 14.5px; }
     .axis path { stroke: #777; }
     .axis .tick line { stroke: #ddd; }
-    .person-name { fill: #222; font-family: sans-serif; font-size: 12px; }
+    .person-name { fill: #222; font-family: "Palatino Linotype", Palatino, serif; font-size: 14.5px; }
     .person-name-link .person-name { text-decoration: underline; }
     .row-band { fill: #f8f8f8; }
     .role-bar { cursor: help; }
     .role-bar:focus { outline: 2px solid #767676; outline-offset: 2px; stroke: none; }
     .legend {
-      display: grid;
+      display: flex;
       flex: 1 1 auto;
       width: auto;
       box-sizing: border-box;
-      grid-template-columns: repeat(6, max-content);
-      gap: 0 0.35rem;
+      flex-wrap: wrap;
+      justify-content: flex-start;
+      column-gap: 0.35rem;
+      row-gap: 0.1rem;
       margin: 0;
       padding: 0;
       list-style: none;
-      font-size: 0.9rem;
+      font-size: 0.95rem;
     }
-    .legend li { display: flex; align-items: center; gap: 0.45rem; margin: 0; padding: 0; }
+    .legend li,
+    .legend li:not(:first-child) {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin: 0;
+      padding: 0;
+    }
     .legend-filter {
       display: flex;
       align-items: center;
@@ -170,21 +180,27 @@
       background: #fff;
       box-shadow: 0 3px 12px rgba(0, 0, 0, 0.14);
       color: #222;
-      font-size: 0.85rem;
+      font-size: 11px;
       line-height: 1.45;
       pointer-events: none;
     }
     .tooltip[hidden] { display: none; }
     .tooltip strong { display: block; margin-bottom: 0.2rem; }
 
+    .legend .filter-line-break {
+      flex-basis: 100%;
+      height: 0;
+      margin: 0;
+      padding: 0;
+    }
     @media (max-width: 900px) {
-      .legend { grid-template-columns: repeat(3, max-content); }
       .text-col { margin-top: 0; border-top: 3px solid #d8d8d8; border-left: 0; }
     }
     @media (max-width: 560px) {
       .sort-label,
       .filter-label { flex-basis: 100%; }
-      .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; }
+      .filter-controls { grid-template-columns: 1fr; }
+      .legend { width: 100%; }
       .legend-filter { width: 100%; }
       .legend-filter span:last-child { min-width: 0; }
     }
@@ -225,6 +241,7 @@
           <li><button class="legend-filter" type="button" data-role="Landeshauptmann" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-landeshauptmann)"></span><span>Landeshauptmann</span></button></li>
           <li><button class="legend-filter" type="button" data-role="Bauherr" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-bauherr)"></span><span>Bauherr</span></button></li>
           <li><button class="legend-filter" type="button" data-role="Landesfähnrich" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-landesfaehnrich)"></span><span>Landesfähnrich</span></button></li>
+          <li class="filter-line-break" aria-hidden="true"></li>
           <li><button class="legend-filter" type="button" data-role="Armleutsäckelmeister" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-armleutsaeckelmeister)"></span><span>Armleutsäckelmeister</span></button></li>
           <li><button class="legend-filter" type="button" data-role="Zeugherr" aria-pressed="false"><span class="legend-swatch" style="background:var(--role-zeugherr)"></span><span>Zeugherr</span></button></li>
         </ul>
