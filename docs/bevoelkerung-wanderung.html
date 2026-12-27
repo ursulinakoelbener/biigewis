@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zuzüge und Wegzüge</title>
+  <link rel="stylesheet" href="https://edwardtufte.github.io/tufte-css/tufte.css" />
+  <link rel="stylesheet" href="custom.css" />
+  <link rel="stylesheet" href="pages.css" />
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    :root {
+      --appenzell: #440154;
+      --schwende-ruete: #3b528b;
+      --schlatt-haslen: #21918c;
+      --gonten: #5ec962;
+      --oberegg: #fde725;
+    }
+
+    body {
+      font-family: "Palatino Linotype", Palatino, serif;
+    }
+
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 1.5rem;
+    }
+
+    .title-block {
+      margin-bottom: 0.75rem;
+    }
+
+    .intro-text {
+      max-width: 1000px;
+      margin: 0 0 1rem;
+      font-size: 1.5rem;
+      line-height: 1.6;
+    }
+
+    .period-controls {
+      margin: 0 0 1rem;
+      padding: 0.8rem 1rem;
+      border: 1px solid #ddd;
+      background: #f8f8f8;
+      font-size: 1.1rem;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .filter-label {
+      flex: 0 0 6rem;
+      font-weight: 600;
+    }
+
+    .district-filter {
+      min-height: 34px;
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.35rem 0.6rem;
+      border: 1px solid #aaa;
+      border-radius: 4px;
+      background: #fff;
+      color: #222;
+      font: inherit;
+      font-size: 1.08rem;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+
+    .district-filter[aria-pressed="true"] {
+      background: #e8e8e8;
+    }
+
+    .district-filter:focus-visible {
+      outline: 2px solid #767676;
+      outline-offset: 2px;
+    }
+
+    .district-swatch {
+      width: 12px;
+      height: 12px;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+    }
+
+    .chart-wrap {
+      width: 100%;
+      min-height: 420px;
+    }
+
+    #population-chart {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-height: 420px;
+      font-family: "Palatino Linotype", Palatino, serif;
+    }
+
+    .axis text {
+      fill: #444;
+      font-size: 14.5px;
+    }
+
+    .axis path,
+    .axis line {
+      stroke: #777;
+    }
+
+    .axis .tick line {
+      stroke: #ddd;
+    }
+
+    .area {
+      opacity: 0.88;
+      stroke: #fff;
+      stroke-width: 1;
+    }
+
+    .area:hover,
+    .area:focus {
+      opacity: 1;
+      outline: none;
+      stroke: #222;
+    }
+
+    .area.top-five {
+      opacity: 1;
+      stroke: #222;
+      stroke-width: 2.5;
+    }
+
+    .tooltip {
+      position: fixed;
+      z-index: 20;
+      max-width: 240px;
+      padding: 0.65rem 0.8rem;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background: #fff;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.14);
+      color: #222;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      pointer-events: none;
+    }
+
+    .tooltip[hidden] {
+      display: none;
+    }
+
+    .chart-note {
+      margin-top: 1.5rem;
+      color: #333;
+      font-size: 0.8rem;
+      line-height: 1.5;
+    }
+
+    #error {
+      padding: 0.75rem 1rem;
+      border: 1px solid #d8d8d8;
+      background: #f8f8f8;
+    }
+
+    @media (max-width: 600px) {
+      main {
+        padding: 0.75rem;
+      }
+
+      .title-block h2 {
+        font-size: 1.55rem;
+        line-height: 1.15;
+      }
+
+      .intro-text {
+        font-size: 1.05rem;
+        line-height: 1.45;
+      }
+
+      .period-controls {
+        padding: 0.65rem;
+      }
+
+      .filter-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.45rem;
+      }
+
+      .filter-label {
+        grid-column: 1 / -1;
+        flex-basis: auto;
+      }
+
+      .district-filter {
+        width: 100%;
+        justify-content: flex-start;
+        font-size: 0.82rem;
+        padding: 0.45rem;
+      }
+
+      .chart-wrap,
+      #population-chart {
+        min-height: 360px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="header-placeholder"></div>
+
+  <main>
+    <nav class="breadcrumb" data-pages="breadcrumb" aria-label="Brotkrumen"></nav>
+
+    <div class="title-block">
+      <h2>Zuzüge, Wegzüge und Wanderungssaldo</h2>
+      <p class="intro-text">Zuzüge und Wegzüge enthalten auch Umzüge zwischen den Bezirken; im Saldo heben sich diese auf. Bis 2010 sind bei Zuzügen und Saldo auch Statuswechsel enthalten.</p>
+    </div>
+
+    <section aria-label="Zuzüge und Wegzüge">
+      <p id="error" role="alert" hidden></p>
+      <p id="migration-legend"></p>
+      <div class="chart-wrap" id="migration-chart"></div>
+
+      <div class="chart-note">
+        <p><i>Zu den Daten:</i> Die Daten können <a href="data/bevoelkerung.csv" download>als CSV-Datei heruntergeladen</a> werden.</p>
+        <p><i>Quelle:</i> Bundesamt für Statistik, Bevölkerungsstand nach Bezirken.</p>
+      </div>
+    </section>
+
+    <nav class="related" data-pages="related" aria-label="Weitere Visualisierungen"></nav>
+  </main>
+
+  <div id="footer-placeholder"></div>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+  <script>
+    async function loadHTML(id, url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status} beim Laden von ${url}`);
+      document.getElementById(id).innerHTML = await response.text();
+    }
+
+    loadHTML("header-placeholder", "components/header.html").catch(error => console.error(error));
+    loadHTML("footer-placeholder", "components/footer.html").catch(error => console.error(error));
+
+    const chartWrap = document.querySelector(".chart-wrap");
+    const errorBox = document.getElementById("error");
+    const tooltip = document.getElementById("tooltip");
+    const formatNumber = value => value.toLocaleString("de-CH");
+    const hideTooltip = () => { tooltip.hidden = true; };
+
+    d3.dsv(";", "data/bevoelkerung.csv", d3.autoType)
+      .then(rows => {
+        const total = rows.filter(row => row.Bezirk === "Appenzell I.Rh.");
+        if (!total.length) throw new Error("Keine Bevölkerungsdaten gefunden.");
+        const years = total.map(row => row.Jahr);
+
+        const series = [["Zuzüge", "#440154"], ["Wegzüge", "#21918c"], ["Wanderungssaldo", "#fde725"]]
+          .map(([name, color]) => ({ name, color }));
+        const migration = total.map(row =>
+          ({ year: row.Jahr, values: [row.Zuzuege, row.Wegzuege, row.Wanderungssaldo] }));
+
+        d3.select("#migration-legend").selectAll("span").data(series).join("span")
+          .style("margin-right", "1.2rem").style("white-space", "nowrap")
+          .html(s => `<span style="display:inline-block;width:1.4em;height:4px;vertical-align:middle;background:${s.color}"></span> ${s.name}`);
+
+        function drawMigration() {
+          const box = d3.select("#migration-chart");
+          box.selectAll("*").remove();
+          const width = Math.max(320, chartWrap.clientWidth), height = width < 600 ? 320 : 440;
+          const chart = box.append("svg").attr("viewBox", `0 0 ${width} ${height}`).attr("width", "100%")
+            .attr("role", "img").attr("aria-label", "Zuzüge, Wegzüge und Wanderungssaldo seit 1991");
+          const x = d3.scaleLinear(d3.extent(years), [55, width - 16]);
+          const all = migration.flatMap(d => d.values);
+          const y = d3.scaleLinear([Math.min(0, d3.min(all)), d3.max(all)], [height - 35, 12]).nice();
+          chart.append("g").attr("class", "axis").attr("transform", "translate(55,0)")
+            .call(d3.axisLeft(y).tickSize(-(width - 71)).tickFormat(formatNumber));
+          chart.append("g").attr("class", "axis").attr("transform", `translate(0,${height - 35})`)
+            .call(d3.axisBottom(x).ticks(width < 600 ? 4 : 8).tickFormat(d3.format("d")));
+          chart.append("line").attr("x1", 55).attr("x2", width - 16).attr("y1", y(0)).attr("y2", y(0)).attr("stroke", "#333");
+          series.forEach((s, i) => {
+            chart.append("path").datum(migration).attr("fill", "none").attr("stroke", s.color).attr("stroke-width", 3)
+              .attr("d", d3.line(d => x(d.year), d => y(d.values[i])));
+            chart.append("g").attr("fill", s.color).selectAll("circle").data(migration).join("circle")
+              .attr("cx", d => x(d.year)).attr("cy", d => y(d.values[i])).attr("r", 3.5)
+              .on("mouseenter", (event, d) => {
+                tooltip.hidden = false;
+                tooltip.innerHTML = `<strong>${s.name}</strong><br>${d.year}: ${formatNumber(d.values[i])} Personen`;
+                tooltip.style.left = `${Math.min(event.clientX + 12, window.innerWidth - 250)}px`;
+                tooltip.style.top = `${event.clientY + 12}px`;
+              })
+              .on("mouseleave", hideTooltip);
+          });
+        }
+
+        drawMigration();
+        window.addEventListener("resize", drawMigration);
+      })
+      .catch(error => {
+        errorBox.hidden = false;
+        errorBox.textContent = error.message;
+        console.error(error);
+      });
+  </script>
+  <script src="pages.js" defer></script>
+</body>
+</html>
