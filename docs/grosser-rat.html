@@ -102,11 +102,92 @@
         grid-template-columns: 1fr;
       }
 
+      .chart-col {
+        position: static;
+      }
+
       .text-col {
         margin-top: 0;
         border-left: none;
         border-top: 3px solid #d8d8d8;
         max-width: 100%;
+      }
+    }
+
+    @media (max-width: 600px) {
+      main {
+        padding: 0.75rem;
+      }
+
+      .title-block h2 {
+        font-size: 1.75rem;
+        line-height: 1.15;
+      }
+
+      .intro-text {
+        font-size: 1.05rem;
+        line-height: 1.45;
+        margin-bottom: 0.75rem;
+      }
+
+      .controls {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 0.75rem;
+      }
+
+      .controls label {
+        width: 100%;
+        display: grid;
+        grid-template-columns: minmax(100px, 0.8fr) minmax(0, 1.2fr);
+        gap: 0.5rem;
+        font-size: 0.95rem;
+      }
+
+      .controls select {
+        width: 100%;
+        min-width: 0;
+        font-size: 0.95rem;
+        padding: 0.65rem 2.2rem 0.65rem 0.75rem;
+      }
+
+      .legend {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.5rem 0.75rem;
+        padding: 0.65rem 0.75rem;
+      }
+
+      .legend-item {
+        min-width: 0;
+        font-size: 0.82rem;
+      }
+
+      .chart-note,
+      .text-col {
+        font-size: 0.85rem;
+      }
+    }
+
+    @media (max-width: 420px) {
+      main {
+        padding: 0.5rem;
+      }
+
+      .controls label {
+        grid-template-columns: 1fr;
+      }
+
+      .legend {
+        grid-template-columns: 1fr;
+      }
+
+      .title-block h2 {
+        font-size: 1.55rem;
+      }
+
+      .intro-text {
+        font-size: 1rem;
       }
     }
 
@@ -642,6 +723,43 @@
            .attr("preserveAspectRatio", "xMinYMin meet");
       }
 
+      function renderMobileGroups(svg, groups, colorMode, labelForGroup) {
+        const membersPerRow = 6;
+        const colGap = 28;
+        const rowGap = 28;
+        const startX = 24;
+        let yCursor = 20;
+
+        groups.forEach((group, groupIndex) => {
+          const memberRows = Math.max(1, Math.ceil(group.members.length / membersPerRow));
+
+          group.members.forEach((member, memberIndex) => {
+            const col = memberIndex % membersPerRow;
+            const row = Math.floor(memberIndex / membersPerRow);
+            svg.append("circle")
+              .datum(member)
+              .attr("cx", startX + col * colGap)
+              .attr("cy", yCursor + row * rowGap)
+              .attr("r", 9)
+              .attr("fill", colorFor(member, colorMode, groups.map(g => g.key)))
+              .on("mouseover", event => hoverTooltip(event, member))
+              .on("mousemove", event => hoverTooltip(event, member))
+              .on("mouseout", () => tooltip.style("display", "none"));
+          });
+
+          const circlesBottom = yCursor + (memberRows - 1) * rowGap + 9;
+          const labelY = circlesBottom + 26;
+          const titleLines = drawGroupLabel(svg, startX, labelY, labelForGroup(group), 22);
+          drawGroupStats(svg, startX, labelY + titleLines * 12 + 12, group.members);
+
+          const statsCount = 6;
+          yCursor = labelY + titleLines * 12 + 12 + statsCount * 13 + 38;
+        });
+
+        svg.attr("viewBox", `0 0 220 ${yCursor}`)
+           .attr("preserveAspectRatio", "xMinYMin meet");
+      }
+
       function renderDistrictLayout() {
         const svg = d3.select("#distribution-svg");
         svg.selectAll("*").remove();
@@ -650,6 +768,11 @@
           key: name,
           members: sortMembersByMode(rows.filter(d => d.Bezirk === name), state.colorMode)
         }));
+
+        if (window.innerWidth <= 600) {
+          renderMobileGroups(svg, groups, state.colorMode, group => group.key);
+          return;
+        }
 
         const columns = 5;
         const groupWidth = 150;
@@ -699,6 +822,13 @@
         svg.selectAll("*").remove();
 
         const groups = groupAndSort(rows, state.arrangement, state.colorMode);
+        if (window.innerWidth <= 600) {
+          renderMobileGroups(svg, groups, state.colorMode, group =>
+            labelFor(group.key, state.arrangement)
+          );
+          return;
+        }
+
         const maxMembers = Math.max(...groups.map(g => g.members.length), 1);
         const maxRows = Math.max(1, Math.ceil(maxMembers / 6));
         const groupWidth = 230;
@@ -744,6 +874,11 @@
         svg.selectAll("*").remove();
 
         const groups = groupAndSort(rows, "Amtsjahre", state.colorMode);
+        if (window.innerWidth <= 600) {
+          renderMobileGroups(svg, groups, state.colorMode, group => group.key);
+          return;
+        }
+
         const membersPerRow = 2;
         const rowGap = 24;
         const colGap = 18;
@@ -923,6 +1058,12 @@
       colorSelect.addEventListener("change", (event) => {
         state.colorMode = event.target.value;
         renderDistribution();
+      });
+
+      let resizeTimer = null;
+      window.addEventListener("resize", () => {
+        window.clearTimeout(resizeTimer);
+        resizeTimer = window.setTimeout(renderDistribution, 120);
       });
 
       syncColorFromArrangement();
