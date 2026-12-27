@@ -45,7 +45,25 @@
       background: #f8f8f8;
       font-size: 0.9rem;
     }
+    .period-controls-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.6rem 1rem;
+    }
     .period-controls p { margin: 0; font-weight: 600; }
+    .sort-toggle {
+      padding: 0.35rem 0.6rem;
+      border: 1px solid #aaa;
+      border-radius: 4px;
+      background: #fff;
+      color: #222;
+      font: inherit;
+      cursor: pointer;
+    }
+    .sort-toggle[aria-pressed="true"] { background: #e8e8e8; box-shadow: inset 0 0 0 1px #999; }
+    .sort-toggle:focus-visible { outline: 2px solid var(--slider-accent); outline-offset: 2px; }
     .period-slider { position: relative; height: 34px; margin: 0.35rem 9px 0; touch-action: none; user-select: none; }
     .period-track, .period-selection {
       position: absolute;
@@ -155,7 +173,10 @@
     </div>
 
     <div class="period-controls">
-      <p>Zeitraum wählen: <span id="period-label" aria-live="polite">2000 bis heute</span></p>
+      <div class="period-controls-header">
+        <p>Zeitraum wählen: <span id="period-label" aria-live="polite">2000 bis heute</span></p>
+        <button id="sort-toggle" class="sort-toggle" type="button" aria-pressed="false">Reihenfolge tauschen</button>
+      </div>
       <div id="period-slider" class="period-slider" role="group" aria-label="Zeitraum des Diagramms">
         <div class="period-track" aria-hidden="true"></div>
         <div id="period-selection" class="period-selection" aria-hidden="true"></div>
@@ -187,7 +208,7 @@
 
         <aside class="text-col">
           <p><i>Zur Visualisierung:</i> Jede Person steht einmal in der Liste. Hatte sie mehrere Ämter inne, erscheinen die jeweiligen Amtszeiten als eigene Balken in derselben Zeile. Mit der Maus oder per Tastatur-Fokus auf einem Balken werden Name, Amt, Wahljahr, Demissionsjahr und Amtsdauer angezeigt. Klicke ein Amt in der Legende an, um die Grafik danach zu filtern; ein erneuter Klick zeigt wieder alle Ämter.</p>
-          <p><i>Sortierung:</i> Die sieben aktuell amtierenden Mitglieder stehen zuerst. Innerhalb der Gruppen werden die Personen nach ihrem ersten Wahljahr sortiert, neueste zuerst.</p>
+          <p><i>Sortierung:</i> Standardmäßig stehen die aktuell amtierenden Mitglieder zuerst; die Personen werden nach ihrem ersten Wahljahr sortiert, neueste zuerst. Über die Schaltfläche lässt sich die Reihenfolge umkehren, wobei dann alle Personen nach ihrem ersten Wahljahr sortiert werden.</p>
           <p><i>Aktuelle Mitglieder:</i> Leere Demissionsfelder bedeuten, dass die Person weiterhin im Amt ist. Für die Balkenberechnung wird intern das aktuelle Jahr eingesetzt; die fett gesetzten Namen kennzeichnen diese Mitglieder.</p>
         </aside>
 
@@ -252,10 +273,12 @@
     const periodStartThumb = document.getElementById("period-start-thumb");
     const periodEndThumb = document.getElementById("period-end-thumb");
     const periodLabel = document.getElementById("period-label");
+    const sortToggle = document.getElementById("sort-toggle");
     const legendButtons = Array.from(document.querySelectorAll(".legend-filter"));
     let selectedStartYear = 2000;
     let selectedEndYear = CURRENT_YEAR;
     let selectedRole = null;
+    let oldestFirst = false;
 
     function segmentEndYear(segment) {
       return segment.current ? CURRENT_YEAR : segment.startYear + segment.duration;
@@ -361,11 +384,7 @@
         person.rowHeight = Math.max(ROW_MIN_HEIGHT, person.laneCount * ROW_LANE_SPACING + ROW_PADDING);
       });
 
-      return people.sort((a, b) =>
-        d3.descending(a.isCurrent, b.isCurrent) ||
-        d3.descending(a.firstElection, b.firstElection) ||
-        d3.ascending(a.sourceIndex, b.sourceIndex)
-      );
+      return people;
     }
 
     function peopleInPeriod(people, startYear, endYear, role) {
@@ -397,7 +416,14 @@
     }
 
     function draw(people, startYear, endYear, role) {
-      const visiblePeople = peopleInPeriod(people, startYear, endYear, role);
+      const sortedPeople = people.slice().sort((a, b) =>
+        (oldestFirst ? 0 : d3.descending(a.isCurrent, b.isCurrent)) ||
+        (oldestFirst
+          ? d3.ascending(a.firstElection, b.firstElection)
+          : d3.descending(a.firstElection, b.firstElection)) ||
+        d3.ascending(a.sourceIndex, b.sourceIndex)
+      );
+      const visiblePeople = peopleInPeriod(sortedPeople, startYear, endYear, role);
       const width = Math.max(1, chartScroller.clientWidth);
       const margin = {
         top: 38,
@@ -580,6 +606,12 @@
           });
           updatePeriod();
         });
+      });
+
+      sortToggle.addEventListener("click", () => {
+        oldestFirst = !oldestFirst;
+        sortToggle.setAttribute("aria-pressed", String(oldestFirst));
+        updatePeriod();
       });
 
       updatePeriod();
