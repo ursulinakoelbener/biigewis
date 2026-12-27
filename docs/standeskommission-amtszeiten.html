@@ -300,9 +300,13 @@
 
     function segmentDescription(segment) {
       const endLabel = segment.current ? "heute" : segment.endYear;
-      const durationLabel = `${segment.duration} ${segment.duration === 1 ? "Jahr" : "Jahre"} Amtsdauer`;
-      const deathNotice = segment.deathNotice ? `, ${segment.deathNotice}` : "";
-      return `${segment.role} von ${segment.startYear} bis ${endLabel} (${durationLabel})${deathNotice}`;
+      const durationLabel = `${segment.reportedDuration} ${segment.reportedDuration === 1 ? "Jahr" : "Jahre"} Amtsdauer`;
+      const details = [durationLabel];
+      if (segment.reportedDuration !== segment.totalDuration) {
+        details.push(`insgesamt ${segment.totalDuration} ${segment.totalDuration === 1 ? "Jahr" : "Jahre"} in der Standeskommission`);
+      }
+      if (segment.deathNotice) details.push(segment.deathNotice);
+      return `${segment.role} von ${segment.startYear} bis ${endLabel} (${details.join(", ")})`;
     }
 
     function showTooltip(event, segment) {
@@ -356,6 +360,8 @@
         const duration = Number.isFinite(sourceDuration) && sourceDuration > 0
           ? sourceDuration
           : Math.max(1, endYear - startYear);
+        const reportedDuration = Number.isFinite(sourceDuration) ? sourceDuration : duration;
+        const totalDuration = Number.isFinite(sourceTotalDuration) ? sourceTotalDuration : reportedDuration;
         const segment = {
           firstName,
           lastName,
@@ -363,6 +369,8 @@
           startYear,
           endYear,
           duration,
+          reportedDuration,
+          totalDuration,
           deathNotice: (row["im Amt verstorben"] || "").trim(),
           current: !row.Demission.trim(),
           sourceIndex: index
