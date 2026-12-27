@@ -53,6 +53,14 @@
       gap: 0.6rem 1rem;
     }
     .period-controls p { margin: 0; font-weight: 600; }
+    .sort-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+      margin-top: 0.35rem;
+    }
+    .sort-label { font-size: 0.85rem; font-weight: 600; }
     .sort-toggle {
       padding: 0.35rem 0.6rem;
       border: 1px solid #aaa;
@@ -175,13 +183,17 @@
     <div class="period-controls">
       <div class="period-controls-header">
         <p>Zeitraum wählen: <span id="period-label" aria-live="polite">2000 bis heute</span></p>
-        <button id="sort-toggle" class="sort-toggle" type="button" aria-pressed="false">Reihenfolge tauschen</button>
       </div>
       <div id="period-slider" class="period-slider" role="group" aria-label="Zeitraum des Diagramms">
         <div class="period-track" aria-hidden="true"></div>
         <div id="period-selection" class="period-selection" aria-hidden="true"></div>
         <div id="period-start-thumb" class="period-thumb" role="slider" tabindex="0" aria-label="Beginn des Zeitraums"></div>
         <div id="period-end-thumb" class="period-thumb" role="slider" tabindex="0" aria-label="Ende des Zeitraums"></div>
+      </div>
+      <div class="sort-controls" role="group" aria-label="Sortierung">
+        <span class="sort-label">Sortierung</span>
+        <button id="year-sort-toggle" class="sort-toggle" type="button" aria-pressed="true">nach Wahljahr absteigend</button>
+        <button id="duration-sort-toggle" class="sort-toggle" type="button" aria-pressed="false">nach Amtsdauer</button>
       </div>
     </div>
 
@@ -207,8 +219,8 @@
         </ul>
 
         <aside class="text-col">
-          <p><i>Zur Visualisierung:</i> Jede Person steht einmal in der Liste. Hatte sie mehrere Ämter inne, erscheinen die jeweiligen Amtszeiten als eigene Balken in derselben Zeile. Mit der Maus oder per Tastatur-Fokus auf einem Balken werden Name, Amt, Wahljahr, Demissionsjahr und Amtsdauer angezeigt. Klicke ein Amt in der Legende an, um die Grafik danach zu filtern; ein erneuter Klick zeigt wieder alle Ämter.</p>
-          <p><i>Sortierung:</i> Standardmäßig stehen die aktuell amtierenden Mitglieder zuerst; die Personen werden nach ihrem ersten Wahljahr sortiert, neueste zuerst. Über die Schaltfläche lässt sich die Reihenfolge umkehren, wobei dann alle Personen nach ihrem ersten Wahljahr sortiert werden.</p>
+          <p><i>Zur Visualisierung:</i> Jede Person steht einmal in der Liste. Hatte sie mehrere Ämter inne, erscheinen die jeweiligen Amtszeiten als eigene Balken in derselben Zeile. Mit der Maus oder per Tastatur-Fokus auf einem Balken werden Funktion, Zeitraum, Amtsdauer und gegebenenfalls ein Hinweis auf den Tod im Amt angezeigt. Klicke ein Amt in der Legende an, um die Grafik danach zu filtern; ein erneuter Klick zeigt wieder alle Ämter.</p>
+          <p><i>Sortierung:</i> Standardmäßig stehen die aktuell amtierenden Mitglieder zuerst; die Personen werden nach ihrem ersten Wahljahr sortiert, neueste zuerst. Die Reihenfolge kann umgekehrt oder nach der gesamten Amtsdauer sortiert werden; dabei stehen die längsten Amtsdauern zuerst.</p>
           <p><i>Aktuelle Mitglieder:</i> Leere Demissionsfelder bedeuten, dass die Person weiterhin im Amt ist. Für die Balkenberechnung wird intern das aktuelle Jahr eingesetzt; die fett gesetzten Namen kennzeichnen diese Mitglieder.</p>
         </aside>
 
@@ -273,21 +285,29 @@
     const periodStartThumb = document.getElementById("period-start-thumb");
     const periodEndThumb = document.getElementById("period-end-thumb");
     const periodLabel = document.getElementById("period-label");
-    const sortToggle = document.getElementById("sort-toggle");
+    const yearSortToggle = document.getElementById("year-sort-toggle");
+    const durationSortToggle = document.getElementById("duration-sort-toggle");
     const legendButtons = Array.from(document.querySelectorAll(".legend-filter"));
     let selectedStartYear = 2000;
     let selectedEndYear = CURRENT_YEAR;
     let selectedRole = null;
-    let oldestFirst = false;
+    let ascendingYear = false;
+    let sortByDuration = false;
 
     function segmentEndYear(segment) {
       return segment.current ? CURRENT_YEAR : segment.startYear + segment.duration;
     }
 
+    function segmentDescription(segment) {
+      const endLabel = segment.current ? "heute" : segment.endYear;
+      const durationLabel = `${segment.duration} ${segment.duration === 1 ? "Jahr" : "Jahre"} Amtsdauer`;
+      const deathNotice = segment.deathNotice ? `, ${segment.deathNotice}` : "";
+      return `${segment.role} von ${segment.startYear} bis ${endLabel} (${durationLabel})${deathNotice}`;
+    }
+
     function showTooltip(event, segment) {
       tooltipName.textContent = `${segment.firstName} ${segment.lastName}`;
-      const endLabel = segment.current ? "-" : segment.endYear;
-      tooltipDetails.textContent = `${segment.role} · Wahl ${segment.startYear} · Demission ${endLabel} · ${segment.duration} ${segment.duration === 1 ? "Jahr" : "Jahre"}`;
+      tooltipDetails.textContent = segmentDescription(segment);
       tooltip.hidden = false;
 
       const bounds = tooltip.getBoundingClientRect();
@@ -312,6 +332,7 @@
         const startYear = Number(row.Wahl);
         const endYear = row.Demission.trim() ? Number(row.Demission) : CURRENT_YEAR;
         const sourceDuration = Number(row["Amtsdauer pro Funktion"]);
+        const sourceTotalDuration = Number(row["Amtsdauer Total"]);
 
         if (!lastName && !firstName && !role && !row.Wahl.trim()) return;
         if (!lastName || !firstName || !role || !Number.isInteger(startYear) || !Number.isInteger(endYear)) {
@@ -342,6 +363,7 @@
           startYear,
           endYear,
           duration,
+          deathNotice: (row["im Amt verstorben"] || "").trim(),
           current: !row.Demission.trim(),
           sourceIndex: index
         };
@@ -352,6 +374,7 @@
             hslUrl,
             segments: [],
             firstElection,
+            totalDuration: Number.isFinite(sourceTotalDuration) ? sourceTotalDuration : duration,
             isCurrent: false,
             sourceIndex: index
           });
@@ -362,6 +385,9 @@
         );
         if (!duplicate) person.segments.push(segment);
         person.firstElection = firstElection;
+        if (Number.isFinite(sourceTotalDuration)) {
+          person.totalDuration = Math.max(person.totalDuration, sourceTotalDuration);
+        }
         person.isCurrent = person.isCurrent || segment.current;
         person.sourceIndex = Math.min(person.sourceIndex, index);
       });
@@ -417,11 +443,14 @@
 
     function draw(people, startYear, endYear, role) {
       const sortedPeople = people.slice().sort((a, b) =>
-        (oldestFirst ? 0 : d3.descending(a.isCurrent, b.isCurrent)) ||
-        (oldestFirst
-          ? d3.ascending(a.firstElection, b.firstElection)
-          : d3.descending(a.firstElection, b.firstElection)) ||
-        d3.ascending(a.sourceIndex, b.sourceIndex)
+        sortByDuration
+          ? d3.descending(a.totalDuration, b.totalDuration) ||
+            d3.ascending(a.sourceIndex, b.sourceIndex)
+          : (ascendingYear ? 0 : d3.descending(a.isCurrent, b.isCurrent)) ||
+            (ascendingYear
+              ? d3.ascending(a.firstElection, b.firstElection)
+              : d3.descending(a.firstElection, b.firstElection)) ||
+            d3.ascending(a.sourceIndex, b.sourceIndex)
       );
       const visiblePeople = peopleInPeriod(sortedPeople, startYear, endYear, role);
       const width = Math.max(1, chartScroller.clientWidth);
@@ -509,8 +538,8 @@
             .attr("stroke", "none")
             .attr("tabindex", 0)
             .attr("role", "img")
-            .attr("aria-label", `${person.firstName} ${person.lastName}, ${segment.role}, Wahl ${segment.startYear}, Demission ${segment.current ? "-" : segment.endYear}, ${segment.duration} ${segment.duration === 1 ? "Jahr" : "Jahre"}`);
-          bar.append("title").text(`${person.firstName} ${person.lastName} – ${segment.role}`);
+            .attr("aria-label", `${person.firstName} ${person.lastName}, ${segmentDescription(segment)}`);
+          bar.append("title").text(segmentDescription(segment));
           bar.on("mouseenter", event => showTooltip(event, segment))
             .on("mousemove", event => showTooltip(event, segment))
             .on("mouseleave", hideTooltip)
@@ -608,9 +637,19 @@
         });
       });
 
-      sortToggle.addEventListener("click", () => {
-        oldestFirst = !oldestFirst;
-        sortToggle.setAttribute("aria-pressed", String(oldestFirst));
+      yearSortToggle.addEventListener("click", () => {
+        if (!sortByDuration) ascendingYear = !ascendingYear;
+        sortByDuration = false;
+        yearSortToggle.textContent = `nach Wahljahr ${ascendingYear ? "aufsteigend" : "absteigend"}`;
+        yearSortToggle.setAttribute("aria-pressed", "true");
+        durationSortToggle.setAttribute("aria-pressed", "false");
+        updatePeriod();
+      });
+
+      durationSortToggle.addEventListener("click", () => {
+        sortByDuration = true;
+        yearSortToggle.setAttribute("aria-pressed", "false");
+        durationSortToggle.setAttribute("aria-pressed", "true");
         updatePeriod();
       });
 
