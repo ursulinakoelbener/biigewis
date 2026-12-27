@@ -259,9 +259,17 @@
         </div>
 
         <aside class="text-col">
-          <p><i>Zur Visualisierung:</i> Jede Person steht einmal in der Liste. Hatte sie mehrere Ämter inne, erscheinen die jeweiligen Amtszeiten als eigene Balken in derselben Zeile. Mit der Maus oder per Tastatur-Fokus auf einem Balken werden Funktion, Zeitraum, Amtsdauer und gegebenenfalls ein Hinweis auf den Tod im Amt angezeigt. Wähle eine oder mehrere Funktionen im Filter aus; ein erneuter Klick hebt die jeweilige Auswahl auf. Ohne Auswahl werden alle Ämter angezeigt.</p>
-          <p><i>Sortierung:</i> Standardmäßig stehen die aktuell amtierenden Mitglieder zuerst; die Personen werden nach ihrem ersten Wahljahr sortiert, neueste zuerst. Die Reihenfolge kann umgekehrt oder nach der gesamten Amtsdauer sortiert werden; dabei stehen die längsten Amtsdauern zuerst.</p>
-          <p><i>Aktuelle Mitglieder:</i> Leere Demissionsfelder bedeuten, dass die Person weiterhin im Amt ist. Für die Balkenberechnung wird intern das aktuelle Jahr eingesetzt; die fett gesetzten Namen kennzeichnen diese Mitglieder.</p>
+          <p><i>Zur Visualisierung:</i> Jede Person steht einmal in der Liste. Hatte sie mehrere Ämter inne, 
+            erscheinen die jeweiligen Amtszeiten als eigene Balken in derselben Zeile. Mit der Maus oder per 
+            Tastatur-Fokus auf einem Balken werden Funktion, Zeitraum, Amtsdauer und gegebenenfalls ein 
+            Hinweis auf den Tod im Amt angezeigt. Wähle eine oder mehrere Funktionen im Filter aus; 
+            ein erneuter Klick hebt die jeweilige Auswahl auf. Ohne Auswahl werden alle Ämter angezeigt.</p>
+          <p><i>Sortierung:</i> Standardmässig stehen die aktuell amtierenden Mitglieder zuerst; 
+            die Personen werden nach ihrem ersten Wahljahr sortiert, neueste zuerst. 
+            Die Reihenfolge kann umgekehrt oder nach der gesamten Amtsdauer sortiert werden; 
+            dabei stehen die längsten Amtsdauern zuerst.</p>
+          <p><i>Aktuelle Mitglieder:</i> Nicht demissionierte Mitglieder und Mitglieder bis zur nächsten Landsgemeinde 
+            am 25. April 2027 werden fett hervorgehoben.</p>
         </aside>
 
         <div class="chart-note">
@@ -300,6 +308,8 @@
 
     const FIRST_YEAR = 1873;
     const CURRENT_YEAR = new Date().getFullYear();
+    const NEXT_LANDSGEMEINDE_YEAR = 2027;
+    const CHART_END_YEAR = Math.max(CURRENT_YEAR, NEXT_LANDSGEMEINDE_YEAR);
     const ROW_MIN_HEIGHT = 24;
     const ROW_LANE_SPACING = 13;
     const ROW_PADDING = 8;
@@ -329,17 +339,19 @@
     const durationSortToggle = document.getElementById("duration-sort-toggle");
     const legendButtons = Array.from(document.querySelectorAll(".legend-filter"));
     let selectedStartYear = 2000;
-    let selectedEndYear = CURRENT_YEAR;
+    let selectedEndYear = CHART_END_YEAR;
     let selectedRoles = new Set();
     let ascendingYear = false;
     let sortByDuration = false;
 
     function segmentEndYear(segment) {
-      return segment.current ? CURRENT_YEAR : segment.startYear + segment.duration;
+      return segment.current ? NEXT_LANDSGEMEINDE_YEAR : segment.startYear + segment.duration;
     }
 
     function segmentDescription(segment) {
-      const endLabel = segment.current ? "heute" : segment.endYear;
+      const endLabel = segment.current
+        ? String(NEXT_LANDSGEMEINDE_YEAR)
+        : segment.endYear;
       const durationLabel = `${segment.reportedDuration} ${segment.reportedDuration === 1 ? "Jahr" : "Jahre"} Amtsdauer`;
       const details = [durationLabel];
       if (segment.reportedDuration !== segment.totalDuration) {
@@ -374,7 +386,12 @@
         const hslUrl = row.HSL_URL.trim();
         const role = row.Amt.trim();
         const startYear = Number(row.Wahl);
-        const endYear = row.Demission.trim() ? Number(row.Demission) : CURRENT_YEAR;
+        const demissionYear = row.Demission.trim() ? Number(row.Demission) : null;
+        const isCurrentUntilLandsgemeinde = demissionYear === null ||
+          demissionYear === NEXT_LANDSGEMEINDE_YEAR;
+        const endYear = isCurrentUntilLandsgemeinde
+          ? NEXT_LANDSGEMEINDE_YEAR
+          : demissionYear;
         const sourceDuration = Number(row["Amtsdauer pro Funktion"]);
         const sourceTotalDuration = Number(row["Amtsdauer Total"]);
 
@@ -412,7 +429,7 @@
           reportedDuration,
           totalDuration,
           deathNotice: (row["im Amt verstorben"] || "").trim(),
-          current: !row.Demission.trim(),
+          current: isCurrentUntilLandsgemeinde,
           sourceIndex: index
         };
         if (!peopleByIdentity.has(personKey)) {
@@ -653,21 +670,25 @@
         if (!people.length) throw new Error("Die CSV-Datei enthält keine Amtszeiten ab 1873.");
       function updatePeriod() {
         const sliderWidth = Math.max(0, periodSlider.clientWidth - 18);
-        const startPosition = ((selectedStartYear - FIRST_YEAR) / (CURRENT_YEAR - FIRST_YEAR)) * sliderWidth;
-        const endPosition = ((selectedEndYear - FIRST_YEAR) / (CURRENT_YEAR - FIRST_YEAR)) * sliderWidth;
+        const startPosition = ((selectedStartYear - FIRST_YEAR) / (CHART_END_YEAR - FIRST_YEAR)) * sliderWidth;
+        const endPosition = ((selectedEndYear - FIRST_YEAR) / (CHART_END_YEAR - FIRST_YEAR)) * sliderWidth;
         periodStartThumb.style.left = `${startPosition}px`;
         periodEndThumb.style.left = `${endPosition}px`;
         periodSelection.style.left = `${startPosition + 9}px`;
         periodSelection.style.width = `${endPosition - startPosition}px`;
-        periodLabel.textContent = `${selectedStartYear} bis ${selectedEndYear === CURRENT_YEAR ? "heute" : selectedEndYear}`;
+        periodLabel.textContent = `${selectedStartYear} bis ${selectedEndYear === CHART_END_YEAR
+          ? (CHART_END_YEAR === NEXT_LANDSGEMEINDE_YEAR ? "2027" : "heute")
+          : selectedEndYear}`;
         periodStartThumb.setAttribute("aria-valuemin", String(FIRST_YEAR));
         periodStartThumb.setAttribute("aria-valuemax", String(selectedEndYear));
         periodStartThumb.setAttribute("aria-valuenow", String(selectedStartYear));
         periodStartThumb.setAttribute("aria-valuetext", String(selectedStartYear));
         periodEndThumb.setAttribute("aria-valuemin", String(selectedStartYear));
-        periodEndThumb.setAttribute("aria-valuemax", String(CURRENT_YEAR));
+        periodEndThumb.setAttribute("aria-valuemax", String(CHART_END_YEAR));
         periodEndThumb.setAttribute("aria-valuenow", String(selectedEndYear));
-        periodEndThumb.setAttribute("aria-valuetext", selectedEndYear === CURRENT_YEAR ? `${selectedEndYear}, heute` : String(selectedEndYear));
+        periodEndThumb.setAttribute("aria-valuetext", selectedEndYear === CHART_END_YEAR
+          ? (CHART_END_YEAR === NEXT_LANDSGEMEINDE_YEAR ? "2027" : `${selectedEndYear}, heute`)
+          : String(selectedEndYear));
         periodStartThumb.setAttribute("aria-orientation", "horizontal");
         periodEndThumb.setAttribute("aria-orientation", "horizontal");
         draw(people, selectedStartYear, selectedEndYear, selectedRoles);
@@ -677,7 +698,7 @@
         if (thumb === periodStartThumb) {
           selectedStartYear = Math.max(FIRST_YEAR, Math.min(Math.round(year), selectedEndYear));
         } else {
-          selectedEndYear = Math.min(CURRENT_YEAR, Math.max(Math.round(year), selectedStartYear));
+          selectedEndYear = Math.min(CHART_END_YEAR, Math.max(Math.round(year), selectedStartYear));
         }
         updatePeriod();
       }
@@ -686,7 +707,7 @@
       periodSlider.addEventListener("pointerdown", event => {
         const bounds = periodSlider.getBoundingClientRect();
         const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left - 9) / Math.max(1, bounds.width - 18)));
-        const year = FIRST_YEAR + ratio * (CURRENT_YEAR - FIRST_YEAR);
+        const year = FIRST_YEAR + ratio * (CHART_END_YEAR - FIRST_YEAR);
         activeThumb = event.target === periodStartThumb || event.target === periodEndThumb
           ? event.target
           : Math.abs(year - selectedStartYear) <= Math.abs(year - selectedEndYear)
@@ -700,7 +721,7 @@
         if (!activeThumb || !periodSlider.hasPointerCapture(event.pointerId)) return;
         const bounds = periodSlider.getBoundingClientRect();
         const ratio = Math.max(0, Math.min(1, (event.clientX - bounds.left - 9) / Math.max(1, bounds.width - 18)));
-        setThumbYear(activeThumb, FIRST_YEAR + ratio * (CURRENT_YEAR - FIRST_YEAR));
+        setThumbYear(activeThumb, FIRST_YEAR + ratio * (CHART_END_YEAR - FIRST_YEAR));
       });
       const stopDragging = () => { activeThumb = null; };
       periodSlider.addEventListener("pointerup", stopDragging);
@@ -713,7 +734,7 @@
           if (event.key === "ArrowLeft" || event.key === "ArrowDown") year -= step;
           else if (event.key === "ArrowRight" || event.key === "ArrowUp") year += step;
           else if (event.key === "Home") year = thumb === periodStartThumb ? FIRST_YEAR : selectedStartYear;
-          else if (event.key === "End") year = thumb === periodStartThumb ? selectedEndYear : CURRENT_YEAR;
+          else if (event.key === "End") year = thumb === periodStartThumb ? selectedEndYear : CHART_END_YEAR;
           else return;
           event.preventDefault();
           setThumbYear(thumb, year);
