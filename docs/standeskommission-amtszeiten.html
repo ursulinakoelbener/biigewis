@@ -400,8 +400,8 @@
         const duration = Number.isFinite(sourceDuration) && sourceDuration > 0
           ? sourceDuration
           : Math.max(1, endYear - startYear);
-        const reportedDuration = Number.isFinite(sourceDuration) ? sourceDuration : duration;
-        const totalDuration = Number.isFinite(sourceTotalDuration) ? sourceTotalDuration : reportedDuration;
+        const reportedDuration = Number.isFinite(sourceDuration) && sourceDuration > 0 ? sourceDuration : duration;
+        const totalDuration = Number.isFinite(sourceTotalDuration) && sourceTotalDuration > 0 ? sourceTotalDuration : reportedDuration;
         const segment = {
           firstName,
           lastName,
@@ -490,9 +490,16 @@
     }
 
     function draw(people, startYear, endYear, roles) {
+      function displayedDuration(person) {
+        if (!roles.size) return person.totalDuration;
+        return d3.sum(person.segments, segment =>
+          roles.has(segment.role) ? segment.reportedDuration : 0
+        );
+      }
+
       const sortedPeople = people.slice().sort((a, b) =>
         sortByDuration
-          ? d3.descending(a.totalDuration, b.totalDuration) ||
+          ? d3.descending(displayedDuration(a), displayedDuration(b)) ||
             d3.ascending(a.sourceIndex, b.sourceIndex)
           : (ascendingYear ? 0 : d3.descending(a.isCurrent, b.isCurrent)) ||
             (ascendingYear
@@ -501,6 +508,13 @@
             d3.ascending(a.sourceIndex, b.sourceIndex)
       );
       const visiblePeople = peopleInPeriod(sortedPeople, startYear, endYear, roles);
+      if (sortByDuration) {
+        visiblePeople.forEach(person => {
+          person.segments.forEach(segment => { segment.visibleLane = 0; });
+          person.laneCount = 1;
+          person.rowHeight = Math.max(ROW_MIN_HEIGHT, person.laneCount * ROW_LANE_SPACING + ROW_PADDING);
+        });
+      }
       const width = Math.max(1, chartScroller.clientWidth);
       const margin = {
         top: 38,
@@ -513,10 +527,27 @@
         ? d3.sum(visiblePeople, person => person.rowHeight)
         : 42;
       const height = margin.top + plotHeight + margin.bottom;
-      const x = d3.scaleLinear()
-        .domain([startYear, endYear + 1])
-        .range([margin.left, width - margin.right]);
-      const tickStep = Math.max(1, Math.floor((endYear - startYear) / Math.max(5, Math.floor(plotWidth / 75))));
+      let x;
+      let axisTickValues;
+      let tickStep;
+
+      if (sortByDuration) {
+        const maxDuration = d3.max(visiblePeople, person =>
+          d3.sum(person.segments, segment => segment.reportedDuration)
+        ) || 1;
+        x = d3.scaleLinear()
+          .domain([0, maxDuration])
+          .range([margin.left, width - margin.right]);
+        tickStep = Math.max(1, Math.floor(maxDuration / Math.max(5, Math.floor(plotWidth / 75))));
+        axisTickValues = d3.range(1, maxDuration + 1, tickStep);
+        if (axisTickValues[axisTickValues.length - 1] !== maxDuration) axisTickValues.push(maxDuration);
+      } else {
+        x = d3.scaleLinear()
+          .domain([startYear, endYear + 1])
+          .range([margin.left, width - margin.right]);
+        tickStep = Math.max(1, Math.floor((endYear - startYear) / Math.max(5, Math.floor(plotWidth / 75))));
+        axisTickValues = d3.range(startYear, endYear + 1, tickStep);
+      }
 
       chart.attr("width", width)
         .attr("height", height)
@@ -527,7 +558,16 @@
       content.append("g")
         .attr("class", "axis")
         .attr("transform", `translate(0,${margin.top})`)
-        .call(d3.axisTop(x).tickValues(d3.range(startYear, endYear + 1, tickStep)).tickFormat(d3.format("d")).tickSize(-plotHeight));
+        .call(d3.axisTop(x).tickValues(axisTickValues).tickFormat(d3.format("d")).tickSize(-plotHeight));
+
+      if (sortByDuration) {
+        content.append("text")
+          .attr("class", "axis-label")
+          .attr("x", margin.left)
+          .attr("y", 15)
+          .attr("text-anchor", "start")
+          .text("Amtsdauer (Jahre)");
+      }
 
       if (!visiblePeople.length) {
         content.append("text")
@@ -568,13 +608,19 @@
           .attr("text-anchor", "end")
           .text(`${person.firstName} ${person.lastName}`);
 
+        let durationOffset = 0;
         person.segments.forEach(segment => {
           const barHeight = 12;
           const y = rowY + (person.rowHeight - person.laneCount * ROW_LANE_SPACING) / 2 + segment.visibleLane * ROW_LANE_SPACING;
-          const visibleStart = Math.max(segment.startYear, startYear);
-          const visibleEnd = segment.current
-            ? endYear + 1
-            : Math.min(segmentEndYear(segment), endYear + 1);
+          const visibleStart = sortByDuration
+            ? durationOffset
+            : Math.max(segment.startYear, startYear);
+          const visibleEnd = sortByDuration
+            ? durationOffset + segment.reportedDuration
+            : segment.current
+              ? endYear + 1
+              : Math.min(segmentEndYear(segment), endYear + 1);
+          if (sortByDuration) durationOffset += segment.reportedDuration;
           const bar = group.append("rect")
             .attr("class", "role-bar")
             .attr("x", x(visibleStart))
