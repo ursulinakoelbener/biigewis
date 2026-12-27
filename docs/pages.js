@@ -50,6 +50,18 @@
     return groups;
   }
 
+  const TOPIC_COLORS = new Map([
+    ["Politik", "#440154"],
+    ["Bevölkerung", "#21918c"]
+  ]);
+
+  const VIRIDIS_COLORS = ["#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725"];
+
+  function topicColor(topic, topicIndex) {
+    if (TOPIC_COLORS.has(topic)) return TOPIC_COLORS.get(topic);
+    return VIRIDIS_COLORS[topicIndex % VIRIDIS_COLORS.length];
+  }
+
   /** Der Eintrag der aktuell geöffneten Seite (oder undefined). */
   function currentPage(pages) {
     const key = fileKey(location.pathname);
@@ -57,9 +69,10 @@
   }
 
   /** Eine Karte: Titel, kurze Beschreibung, Stand. */
-  function card(p) {
+  function card(p, color) {
     const li = el("li");
     const a = el("a", "card");
+    a.style.setProperty("--topic-color", color);
     a.href = p.seite;
     a.append(el("span", "card-title", p.titel));
     if (p.beschreibung) a.append(el("span", "card-text", p.beschreibung));
@@ -69,9 +82,9 @@
     return li;
   }
 
-  function cardList(pages) {
+  function cardList(pages, color) {
     const ul = el("ul", "cards");
-    ul.append(...pages.map(card));
+    ul.append(...pages.map(p => card(p, color)));
     return ul;
   }
 
@@ -80,12 +93,16 @@
   /** Alle Themen mit ihren Visualisierungen (themen.html). */
   function renderOverview(container, pages) {
     const sections = [];
+    let topicIndex = 0;
     for (const [topic, list] of byTopic(pages)) {
       const section = el("section", "topic");
+      const color = topicColor(topic, topicIndex);
+      section.style.setProperty("--topic-color", color);
       const h = el("h3", null, topic);
       h.id = slug(topic);
-      section.append(h, cardList(list));
+      section.append(h, cardList(list, color));
       sections.push(section);
+      topicIndex += 1;
     }
     container.replaceChildren(...sections);
   }
@@ -96,11 +113,14 @@
     if (!cur) return;
     const others = pages.filter((p) => p !== cur && p.thema === cur.thema);
     if (!others.length) return;
+    const topicPages = byTopic(pages);
+    const topicIndex = Array.from(topicPages.keys()).indexOf(cur.thema);
+    const color = topicColor(cur.thema, topicIndex);
     const more = el("p", "related-more");
     const all = el("a", null, "Alle Themen ansehen");
     all.href = OVERVIEW_URL;
     more.append(all);
-    container.replaceChildren(el("h3", null, `Weitere Visualisierungen zum Thema ${cur.thema}`), cardList(others), more);
+    container.replaceChildren(el("h3", null, `Weitere Visualisierungen zum Thema ${cur.thema}`), cardList(others, color), more);
   }
 
   /** Brotkrumen: Start › Themen › Thema › Seitentitel */
