@@ -55,7 +55,7 @@
     ["Bevölkerung", "#21918c"]
   ]);
 
-  const VIRIDIS_COLORS = ["#440154", "#414487", "#2a788e", "#22a884", "#7ad151", "#fde725"];
+  const VIRIDIS_COLORS = ["#440154", "#3b528b", "#21918c", "#5ec962", "#fde725"];
 
   function topicColor(topic, topicIndex) {
     if (TOPIC_COLORS.has(topic)) return TOPIC_COLORS.get(topic);

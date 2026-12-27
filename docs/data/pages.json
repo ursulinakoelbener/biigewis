@@ -40,5 +40,12 @@
     "seite": "bevoelkerung-wanderung.html",
     "beschreibung": "Die Visualisierung zeigt die Anzahl der Zuzüge und Wegzüge sowie den daraus resultierenden Wanderungssaldo.",
     "aktualisiert": "2026-12"
+  },
+   {
+    "titel": "Geburten und Todesfälle",
+    "thema": "Bevölkerung",
+    "seite": "bevoelkerungsbewegung.html",
+    "beschreibung": "Lebendgeburten, Todesfälle und Geburtenüberschuss seit 1991.",
+    "aktualisiert": "2026-12"
   }
 ]
