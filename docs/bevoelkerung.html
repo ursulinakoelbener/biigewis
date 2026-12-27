@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bevölkerungsentwicklung</title>
+  <link rel="stylesheet" href="https://edwardtufte.github.io/tufte-css/tufte.css" />
+  <link rel="stylesheet" href="custom.css" />
+  <link rel="stylesheet" href="pages.css" />
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    :root {
+      --appenzell: #440154;
+      --schwende-ruete: #414487;
+      --schlatt-haslen: #2a788e;
+      --gonten: #22a884;
+      --oberegg: #7ad151;
+    }
+
+    body {
+      font-family: "Palatino Linotype", Palatino, serif;
+    }
+
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 1.5rem;
+    }
+
+    .title-block {
+      margin-bottom: 0.75rem;
+    }
+
+    .intro-text {
+      max-width: 1000px;
+      margin: 0 0 1rem;
+      font-size: 1.5rem;
+      line-height: 1.6;
+    }
+
+    .period-controls {
+      margin: 0 0 1rem;
+      padding: 0.8rem 1rem;
+      border: 1px solid #ddd;
+      background: #f8f8f8;
+      font-size: 1.1rem;
+    }
+
+    .filter-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .filter-label {
+      flex: 0 0 6rem;
+      font-weight: 600;
+    }
+
+    .district-filter {
+      min-height: 34px;
+      box-sizing: border-box;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.35rem 0.6rem;
+      border: 1px solid #aaa;
+      border-radius: 4px;
+      background: #fff;
+      color: #222;
+      font: inherit;
+      font-size: 1.08rem;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+
+    .district-filter[aria-pressed="true"] {
+      background: #e8e8e8;
+    }
+
+    .district-filter:focus-visible {
+      outline: 2px solid #767676;
+      outline-offset: 2px;
+    }
+
+    .district-swatch {
+      width: 12px;
+      height: 12px;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+    }
+
+    .chart-wrap {
+      width: 100%;
+      min-height: 420px;
+    }
+
+    #population-chart {
+      display: block;
+      width: 100%;
+      height: auto;
+      min-height: 420px;
+      font-family: "Palatino Linotype", Palatino, serif;
+    }
+
+    .axis text {
+      fill: #444;
+      font-size: 14.5px;
+    }
+
+    .axis path,
+    .axis line {
+      stroke: #777;
+    }
+
+    .axis .tick line {
+      stroke: #ddd;
+    }
+
+    .area {
+      opacity: 0.88;
+      stroke: #fff;
+      stroke-width: 1;
+    }
+
+    .area:hover,
+    .area:focus {
+      opacity: 1;
+      outline: none;
+      stroke: #222;
+    }
+
+    .tooltip {
+      position: fixed;
+      z-index: 20;
+      max-width: 240px;
+      padding: 0.65rem 0.8rem;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      background: #fff;
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.14);
+      color: #222;
+      font-size: 0.95rem;
+      line-height: 1.45;
+      pointer-events: none;
+    }
+
+    .tooltip[hidden] {
+      display: none;
+    }
+
+    .chart-note {
+      margin-top: 1.5rem;
+      color: #333;
+      font-size: 0.8rem;
+      line-height: 1.5;
+    }
+
+    #error {
+      padding: 0.75rem 1rem;
+      border: 1px solid #d8d8d8;
+      background: #f8f8f8;
+    }
+
+    @media (max-width: 600px) {
+      main {
+        padding: 0.75rem;
+      }
+
+      .title-block h2 {
+        font-size: 1.55rem;
+        line-height: 1.15;
+      }
+
+      .intro-text {
+        font-size: 1.05rem;
+        line-height: 1.45;
+      }
+
+      .period-controls {
+        padding: 0.65rem;
+      }
+
+      .filter-row {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.45rem;
+      }
+
+      .filter-label {
+        grid-column: 1 / -1;
+        flex-basis: auto;
+      }
+
+      .district-filter {
+        width: 100%;
+        justify-content: flex-start;
+        font-size: 0.82rem;
+        padding: 0.45rem;
+      }
+
+      .chart-wrap,
+      #population-chart {
+        min-height: 360px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="header-placeholder"></div>
+
+  <main>
+    <nav class="breadcrumb" data-pages="breadcrumb" aria-label="Brotkrumen"></nav>
+
+    <div class="title-block">
+      <h2>Bevölkerungsentwicklung</h2>
+      <p class="intro-text">Die Darstellung zeigt die ständige Wohnbevölkerung am 1. Januar in Appenzell I.Rh. und den fünf Bezirken von 1991 bis 2025. 
+        Mit den Filtern können Bezirke ein- oder ausgeblendet werden.</p>
+    </div>
+
+    <section aria-label="Bevölkerungsentwicklung">
+      <div class="period-controls">
+        <div class="filter-row" id="district-filters" aria-label="Bezirke filtern"></div>
+      </div>
+
+      <p id="error" role="alert" hidden></p>
+      <div class="chart-wrap">
+        <svg id="population-chart" role="img" aria-labelledby="chart-title chart-description">
+          <title id="chart-title">Gestapelte Bevölkerungsentwicklung der Bezirke seit 1991</title>
+          <desc id="chart-description">Gestapelte Darstellung der Einwohnerzahlen der fünf Bezirke nach Jahr.</desc>
+        </svg>
+      </div>
+
+      <div class="chart-note">
+        <p><i>Zu den Daten:</i> Die Daten können <a href="data/bevoelkerung.csv" download>als CSV-Datei heruntergeladen</a> werden.</p>
+        <p><i>Quelle:</i> Bundesamt für Statistik, Bevölkerungsstand nach Bezirken, <a href="https://statistik.admin.ch/de/asset/36681837" target="_blank" rel="noopener">su-d-01.02.04.07</a>.</p>
+      </div>
+    </section>
+
+    <nav class="related" data-pages="related" aria-label="Weitere Visualisierungen"></nav>
+  </main>
+
+  <div id="footer-placeholder"></div>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+
+  <script>
+    async function loadHTML(id, url) {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`HTTP ${response.status} beim Laden von ${url}`);
+      document.getElementById(id).innerHTML = await response.text();
+    }
+
+    loadHTML("header-placeholder", "components/header.html").catch(error => console.error(error));
+    loadHTML("footer-placeholder", "components/footer.html").catch(error => console.error(error));
+
+    const svg = d3.select("#population-chart");
+    const chartWrap = document.querySelector(".chart-wrap");
+    const filterRow = document.getElementById("district-filters");
+    const errorBox = document.getElementById("error");
+    const tooltip = document.getElementById("tooltip");
+    const formatNumber = value => value.toLocaleString("de-CH");
+    let totals = new Map(); // Summe der angezeigten Bezirke je Jahr
+
+    const districtColors = new Map([
+      ["Appenzell", "#440154"],
+      ["Schwende-Rüte", "#414487"],
+      ["Schlatt-Haslen", "#2a788e"],
+      ["Gonten", "#22a884"],
+      ["Oberegg", "#7ad151"]
+    ]);
+
+    const activeDistricts = new Set(districtColors.keys());
+
+    function showTooltip(event, district, year, value) {
+      tooltip.hidden = false;
+      tooltip.innerHTML = `<strong>${district}</strong><br>${year}: ${formatNumber(value)} Einwohnerinnen und Einwohner`
+        + (activeDistricts.size > 1 ? `<br>Total: ${formatNumber(totals.get(year))}` : "");
+
+      const bounds = tooltip.getBoundingClientRect();
+      tooltip.style.left = `${Math.max(8, Math.min(event.clientX + 12, window.innerWidth - bounds.width - 8))}px`;
+      tooltip.style.top = `${Math.max(8, Math.min(event.clientY + 12, window.innerHeight - bounds.height - 8))}px`;
+    }
+
+    function hideTooltip() {
+      tooltip.hidden = true;
+    }
+
+    d3.dsv(";", "data/bevoelkerung.csv", d3.autoType)
+      .then(rows => {
+        const merged = d3.flatRollup(rows,
+          list => ({ Anfang: d3.sum(list, r => r.Anfang) }),
+          r => r.Jahr, r => ["Schwende", "Rüte"].includes(r.Bezirk) ? "Schwende-Rüte" : r.Bezirk)
+          .map(([Jahr, Bezirk, v]) => ({ Jahr, Bezirk, ...v }));
+        const cleanRows = merged
+          .map(row => ({
+            year: Number(row.Jahr),
+            district: String(row.Bezirk || "").trim(),
+            population: Number(row.Anfang)
+          }))
+          .filter(row =>
+            Number.isInteger(row.year) &&
+            districtColors.has(row.district) &&
+            Number.isFinite(row.population)
+          );
+
+        if (!cleanRows.length) {
+          throw new Error("Keine Bevölkerungsdaten gefunden.");
+        }
+
+        const years = Array.from(new Set(cleanRows.map(row => row.year))).sort(d3.ascending);
+        const districts = Array.from(districtColors.keys());
+
+        districts.forEach(district => {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "district-filter";
+          button.dataset.district = district;
+          button.setAttribute("aria-pressed", "true");
+
+          const swatch = document.createElement("span");
+          swatch.className = "district-swatch";
+          swatch.style.background = districtColors.get(district);
+
+          const label = document.createElement("span");
+          label.textContent = district;
+
+          button.append(swatch, label);
+          button.addEventListener("click", () => {
+            if (activeDistricts.size === 1 && activeDistricts.has(district)) {
+              activeDistricts.clear();
+              districts.forEach(item => activeDistricts.add(item));
+              filterRow.querySelectorAll(".district-filter").forEach(item => {
+                item.setAttribute("aria-pressed", "true");
+              });
+            } else {
+              activeDistricts.clear();
+              activeDistricts.add(district);
+              filterRow.querySelectorAll(".district-filter").forEach(item => {
+                item.setAttribute(
+                  "aria-pressed",
+                  String(item.dataset.district === district)
+                );
+              });
+            }
+            draw();
+          });
+          filterRow.appendChild(button);
+        });
+
+
+        function draw() {
+          const width = Math.max(320, chartWrap.clientWidth);
+          const isMobile = width < 600;
+          const margin = {
+            top: 28,
+            right: isMobile ? 8 : 24,
+            bottom: 45,
+            left: isMobile ? 48 : 65
+          };
+          const height = isMobile ? 360 : 520;
+          const innerWidth = width - margin.left - margin.right;
+          const innerHeight = height - margin.top - margin.bottom;
+
+          const active = districts.filter(district => activeDistricts.has(district));
+          const populationByYear = years.map(year => {
+            const entry = { year };
+            active.forEach(district => {
+              entry[district] = cleanRows.find(row =>
+                row.year === year && row.district === district
+              )?.population || 0;
+            });
+            return entry;
+          });
+
+          totals = new Map(populationByYear.map(entry =>
+            [entry.year, d3.sum(active, district => entry[district])]));
+
+          const stack = d3.stack()
+            .keys(active)
+            .value((entry, district) => entry[district] || 0);
+          const stacked = stack(populationByYear);
+
+          svg.attr("viewBox", `0 0 ${width} ${height}`)
+            .attr("width", width)
+            .attr("height", height);
+          svg.selectAll("*").remove();
+
+          const content = svg.append("g");
+          const x = d3.scaleBand()
+            .domain(years)
+            .range([margin.left, margin.left + innerWidth])
+            .padding(isMobile ? 0.12 : 0.18);
+
+          const maxPopulation = d3.max(stacked, layer => d3.max(layer, segment => segment[1])) || 0;
+          const y = d3.scaleLinear()
+            .domain([0, maxPopulation])
+            .nice()
+            .range([margin.top + innerHeight, margin.top]);
+
+          content.append("g")
+            .attr("class", "axis")
+            .attr("transform", `translate(${margin.left},0)`)
+            .call(d3.axisLeft(y).ticks(isMobile ? 5 : 8).tickFormat(value => formatNumber(value)));
+
+          const tickYears = isMobile
+            ? years.filter((year, index) => index === 0 || index === years.length - 1 || year % 10 === 0)
+            : years.filter(year => year % 5 === 0);
+
+          content.append("g")
+            .attr("class", "axis")
+            .attr("transform", `translate(0,${margin.top + innerHeight})`)
+            .call(d3.axisBottom(x).tickValues(tickYears).tickFormat(d3.format("d")));
+
+          content.selectAll(".area")
+            .data(stacked)
+            .join("g")
+            .attr("fill", layer => districtColors.get(layer.key))
+            .selectAll("rect")
+            .data(layer => layer.map(segment => ({
+              district: layer.key,
+              year: segment.data.year,
+              y0: segment[0],
+              y1: segment[1]
+            })))
+            .join("rect")
+            .attr("class", "area")
+            .attr("x", segment => x(segment.year))
+            .attr("y", segment => y(segment.y1))
+            .attr("height", segment => Math.max(0, y(segment.y0) - y(segment.y1)))
+            .attr("width", x.bandwidth())
+            .attr("tabindex", 0)
+            .attr("role", "img")
+            .attr("aria-label", segment =>
+              `${segment.district}, ${segment.year}: ${formatNumber(segment.y1 - segment.y0)} Einwohnerinnen und Einwohner`
+            )
+            .on("mouseenter", (event, segment) =>
+              showTooltip(event, segment.district, segment.year, segment.y1 - segment.y0)
+            )
+            .on("mousemove", (event, segment) =>
+              showTooltip(event, segment.district, segment.year, segment.y1 - segment.y0)
+            )
+            .on("mouseleave", hideTooltip)
+            .on("focus", (event, segment) => {
+              const bounds = event.currentTarget.getBoundingClientRect();
+              showTooltip({
+                clientX: bounds.left + bounds.width / 2,
+                clientY: bounds.top
+              }, segment.district, segment.year, segment.y1 - segment.y0);
+            })
+            .on("blur", hideTooltip);
+
+          // Gesamtzahl über ausgewählten Balken: erstes und letztes Jahr, am Desktop auch alle zehn Jahre
+          const labelYears = years.filter((year, index) =>
+            index === 0 || index === years.length - 1 || (!isMobile && year % 10 === 0));
+
+          content.selectAll(".total-label")
+            .data(active.length ? labelYears : [])
+            .join("text")
+            .attr("class", "total-label")
+            .attr("x", year => x(year) + x.bandwidth() / 2)
+            .attr("y", year => y(totals.get(year)) - 7)
+            .attr("text-anchor", "middle")
+            .attr("fill", "#222")
+            .attr("font-size", isMobile ? 12 : 14.5)
+            .text(year => formatNumber(totals.get(year)));
+
+          if (!active.length) {
+            content.append("text")
+              .attr("x", margin.left + innerWidth / 2)
+              .attr("y", margin.top + innerHeight / 2)
+              .attr("text-anchor", "middle")
+              .text("Keine Bezirke ausgewählt.");
+          }
+        }
+
+        draw();
+        let resizeTimer = null;
+        window.addEventListener("resize", () => {
+          window.clearTimeout(resizeTimer);
+          resizeTimer = window.setTimeout(draw, 120);
+        });
+      })
+      .catch(error => {
+        errorBox.hidden = false;
+        errorBox.textContent = error.message;
+        console.error(error);
+      });
+  </script>
+  <script src="pages.js" defer></script>
+</body>
+</html>
