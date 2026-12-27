@@ -73,6 +73,7 @@
     .axis path { stroke: #777; }
     .axis .tick line { stroke: #ddd; }
     .person-name { fill: #222; font-family: sans-serif; font-size: 12px; }
+    .person-name-link .person-name { text-decoration: underline; }
     .row-band { fill: #f8f8f8; }
     .role-bar { cursor: help; }
     .role-bar:focus { outline: 2px solid #767676; outline-offset: 2px; stroke: none; }
@@ -278,10 +279,11 @@
     }
 
     function groupPeople(rows) {
-      const peopleByName = new Map();
+      const peopleByIdentity = new Map();
       rows.forEach((row, index) => {
         const lastName = row.Name.trim();
         const firstName = row.Vorname.trim();
+        const hslUrl = row.HSL_URL.trim();
         const role = row.Amt.trim();
         const startYear = Number(row.Wahl);
         const endYear = row.Demission.trim() ? Number(row.Demission) : CURRENT_YEAR;
@@ -309,11 +311,12 @@
           current: !row.Demission.trim(),
           sourceIndex: index
         };
-        const personKey = `${firstName}\u0000${lastName}`;
-        if (!peopleByName.has(personKey)) {
-          peopleByName.set(personKey, {
+        const personKey = `${firstName}\u0000${lastName}\u0000${hslUrl}`;
+        if (!peopleByIdentity.has(personKey)) {
+          peopleByIdentity.set(personKey, {
             firstName,
             lastName,
+            hslUrl,
             segments: [],
             latestElection: startYear,
             latestDemission: Number.NEGATIVE_INFINITY,
@@ -321,7 +324,7 @@
             sourceIndex: index
           });
         }
-        const person = peopleByName.get(personKey);
+        const person = peopleByIdentity.get(personKey);
         const duplicate = person.segments.some(item =>
           item.role === role && item.startYear === startYear && item.endYear === endYear
         );
@@ -332,7 +335,7 @@
         person.sourceIndex = Math.min(person.sourceIndex, index);
       });
 
-      const people = Array.from(peopleByName.values());
+      const people = Array.from(peopleByIdentity.values());
       people.forEach(person => {
         person.segments.sort((a, b) =>
           d3.ascending(a.startYear, b.startYear) ||
@@ -437,7 +440,15 @@
             .attr("width", plotWidth)
             .attr("height", person.rowHeight);
         }
-        group.append("text")
+        const nameContainer = person.hslUrl
+          ? group.append("a")
+            .attr("class", "person-name-link")
+            .attr("href", person.hslUrl)
+            .attr("title", "zum Eintrag im historischen Lexikon der Schweiz (HLS)")
+            .attr("target", "_blank")
+            .attr("rel", "noopener noreferrer")
+          : group;
+        nameContainer.append("text")
           .attr("class", "person-name")
           .attr("font-weight", person.isCurrent ? 700 : null)
           .attr("x", margin.left - 10)
