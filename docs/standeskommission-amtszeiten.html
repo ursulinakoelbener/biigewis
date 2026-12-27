@@ -450,10 +450,13 @@
           ? group.append("a")
             .attr("class", "person-name-link")
             .attr("href", person.hslUrl)
-            .attr("title", "zum Eintrag im historischen Lexikon der Schweiz (HLS)")
             .attr("target", "_blank")
             .attr("rel", "noopener noreferrer")
           : group;
+        if (person.hslUrl) {
+          nameContainer.append("title")
+            .text("zum Eintrag im historischen Lexikon der Schweiz (HLS)");
+        }
         nameContainer.append("text")
           .attr("class", "person-name")
           .attr("font-weight", person.isCurrent ? 700 : null)
